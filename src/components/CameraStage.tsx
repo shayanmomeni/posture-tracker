@@ -94,15 +94,17 @@ export const CameraStage = forwardRef<CameraHandle, Props>(function CameraStage(
           ))}
           <line x1={50} x2={50} y1={0} y2={100} stroke="#4fd1a5" strokeWidth={2} strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
           {/* head and feet lines: stand so you fill the space between them */}
-          <line x1={25} x2={75} y1={8} y2={8} stroke="#ffb84d" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-          <line x1={25} x2={75} y1={92} y2={92} stroke="#ffb84d" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <line x1={25} x2={75} y1={18} y2={18} stroke="#ffb84d" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <line x1={25} x2={75} y1={84} y2={84} stroke="#ffb84d" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          {/* hip height: with a straight phone at hip height, your hip is on this line */}
+          <line x1={40} x2={60} y1={50} y2={50} stroke="#ffb84d" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
           {!p.ghostUrl && (
             <g fill="none" stroke="#fff" strokeOpacity={0.55} strokeWidth={2}>
-              <ellipse cx={50} cy={13.5} rx={side ? 5.5 : 5} ry={5.5} vectorEffect="non-scaling-stroke" />
+              <ellipse cx={50} cy={22.5} rx={side ? 4.6 : 4.2} ry={4.5} vectorEffect="non-scaling-stroke" />
               {side ? (
-                <path d="M46 20 Q43 34 45 50 L45 90 L56 90 L55 50 Q58 34 54 20 Z" vectorEffect="non-scaling-stroke" />
+                <path d="M47 28 Q44.5 38 46 50 L46 83 L55 83 L54 50 Q56.5 38 53 28 Z" vectorEffect="non-scaling-stroke" />
               ) : (
-                <path d="M38 22 L62 22 L64 50 L59 50 L58 90 L51 90 L50 56 L49 90 L42 90 L41 50 L36 50 Z" vectorEffect="non-scaling-stroke" />
+                <path d="M40 29 L60 29 L61.5 50 L57.5 50 L57 83 L51 83 L50 55 L49 83 L43 83 L42.5 50 L38.5 50 Z" vectorEffect="non-scaling-stroke" />
               )}
             </g>
           )}

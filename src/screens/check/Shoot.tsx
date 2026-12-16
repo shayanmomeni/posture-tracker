@@ -8,7 +8,9 @@ import { beep, say, sleep, stopSpeaking, unlockAudio } from '../../lib/audio'
 import { blobToCanvas } from '../../lib/image'
 import { askMotionPermission, useTilt, type Tilt } from '../../lib/level'
 import { VIEW_LABEL, type View } from '../../lib/metrics'
-import { warmUp } from '../../lib/pose'
+import { videoDetector, warmUp } from '../../lib/pose'
+import { measure, roughDistanceM, setupHints, type Hint, type Target } from '../../lib/setupGuide'
+import type { Pt } from '../../lib/geometry'
 import { STANCE_CUE, STANCE_CUE_STICKERS, VIEW_CUE, savePhoto } from './capture'
 
 interface Props {
@@ -33,7 +35,9 @@ export function Shoot({ sessionId, views, settings, stickers, startWithFiles, le
   const [ghost, setGhost] = useState(settings.ghostOpacity)
   const [motionOn, setMotionOn] = useState(!!levelOn)
   const [viewIdx, setViewIdx] = useState(0)
-  const [state, setState] = useState<'idle' | 'running' | 'processing'>('idle')
+  const [state, setState] = useState<'idle' | 'guide' | 'running' | 'processing'>('idle')
+  const [hints, setHints] = useState<Hint[] | null>(null)
+  const [guideInfo, setGuideInfo] = useState('')
   const [count, setCount] = useState<number | null>(null)
   const [flash, setFlash] = useState(false)
   const [message, setMessage] = useState('')
@@ -82,6 +86,77 @@ export function Shoot({ sessionId, views, settings, stickers, startWithFiles, le
     onDone()
   }
 
+  /**
+   * Live setup guide: watches the camera and says what to change (distance, camera height, tilt, position).
+   * Ends when everything is good for 2 seconds (if stopWhenOk), or after maxMs.
+   */
+  const runGuide = async (alive: () => boolean, v: View, maxMs: number, stopWhenOk: boolean): Promise<boolean> => {
+    let detect: Awaited<ReturnType<typeof videoDetector>>
+    try {
+      detect = await videoDetector()
+    } catch {
+      return false
+    }
+    let target: Target | null = null
+    if (settings.baselineSessionId) {
+      const base = await db.photos.where('[sessionId+view]').equals([settings.baselineSessionId, v]).first()
+      const m = base ? measure(base.points, v) : null
+      if (m) target = { scale: m.scale, ankleX: m.ankleX }
+    }
+    const t0 = performance.now()
+    let okSince = 0
+    let lastSay = 0
+    let lastCode = ''
+    let saidGood = false
+    while (alive() && performance.now() - t0 < maxMs) {
+      const video = cam.current?.video()
+      if (video && video.readyState >= 2 && video.videoWidth) {
+        let lm: Pt[] = []
+        try {
+          lm = detect(video, performance.now())
+        } catch { /* skip this frame */ }
+        const hs = setupHints({ lm, view: v, aspect: video.videoWidth / video.videoHeight, tilt: tiltRef.current, target })
+        setHints(hs)
+        const m = measure(lm, v)
+        setGuideInfo(m && facing === 'environment' ? `Camera distance: roughly ${roughDistanceM(m.scale, settings.heightCm).toFixed(1)} m` : '')
+        const now = performance.now()
+        if (!hs.length) {
+          if (!okSince) okSince = now
+          if (now - okSince > 2000) {
+            if (stopWhenOk) return true
+            if (!saidGood) {
+              saidGood = true
+              beep(1300, 200)
+              void say('Setup is good.', settings.voice)
+            }
+          }
+        } else {
+          okSince = 0
+          saidGood = false
+          if ((hs[0].code !== lastCode && now - lastSay > 2500) || now - lastSay > 7000) {
+            lastCode = hs[0].code
+            lastSay = now
+            void say(hs[0].say, settings.voice)
+          }
+        }
+      }
+      await sleep(300)
+    }
+    return false
+  }
+
+  /** Only check the setup, take no photos. */
+  const checkOnly = async () => {
+    const id = ++runId.current
+    unlockAudio()
+    if (!motionOn) void enableLevel()
+    setHints(null)
+    setState('guide')
+    setMessage('Checking your setup. Go and stand on your mark.')
+    await runGuide(() => runId.current === id, views[viewIdx], 120_000, false)
+    if (runId.current === id) stop()
+  }
+
   const run = async () => {
     const id = ++runId.current
     const alive = () => runId.current === id
@@ -92,13 +167,28 @@ export function Shoot({ sessionId, views, settings, stickers, startWithFiles, le
     try {
       lock = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null
     } catch { /* not supported */ }
-    setState('running')
     const raws: Raw[] = []
+    let guided = false
+    if (settings.liveGuide) {
+      guided = true
+      setViewIdx(0)
+      setHints(null)
+      setState('guide')
+      setMessage('Checking your setup. Go and stand on your mark.')
+      await say(`${VIEW_CUE[views[0]]} Stand on your mark. I will check your setup.`, settings.voice)
+      if (!alive()) return
+      const ok = await runGuide(alive, views[0], 45_000, true)
+      if (!alive()) return
+      await say(ok ? 'Setup is good. Stay there.' : 'I could not confirm the setup. I take the photos anyway.', settings.voice)
+      if (!alive()) return
+      setHints(null)
+    }
+    setState('running')
     for (let i = 0; i < views.length; i++) {
       const v = views[i]
       setViewIdx(i)
       setMessage(VIEW_CUE[v])
-      await say(VIEW_CUE[v], settings.voice)
+      if (!(guided && i === 0)) await say(VIEW_CUE[v], settings.voice)
       if (!alive()) return
       await say(stickers && (v === 'right' || v === 'left') ? STANCE_CUE_STICKERS : STANCE_CUE, settings.voice)
       if (!alive()) return
@@ -143,6 +233,7 @@ export function Shoot({ sessionId, views, settings, stickers, startWithFiles, le
     setState('idle')
     setViewIdx(0)
     setMessage('')
+    setHints(null)
   }
 
   const processFiles = async () => {
@@ -223,15 +314,30 @@ export function Shoot({ sessionId, views, settings, stickers, startWithFiles, le
             </label>
           )}
           <div className="note info small">
-            Turn the volume up and switch silent mode off (the switch on the side of the iPhone). After you tap Start, the app talks you through {views.length} view(s). Each one: voice cue, {settings.timerSec} s countdown, {settings.burst} photos. You do not need to touch the phone again.
+            Turn the volume up and switch silent mode off (the switch on the side of the iPhone). After you tap Start, the app {settings.liveGuide ? 'first checks your setup by voice (distance, camera height, position), then' : ''} talks you through {views.length} view(s). Each one: voice cue, {settings.timerSec} s countdown, {settings.burst} photos. You do not need to touch the phone again.
           </div>
           <button className="btn primary big" onClick={run}>Start</button>
+          <button className="btn" onClick={checkOnly}>Only check my setup (no photos)</button>
           <button className="btn ghost" onClick={() => setUseFiles(true)}>Camera problem? Use iPhone camera or Photos</button>
           <button className="btn ghost" onClick={onCancel}>Cancel</button>
         </>
       ) : (
         <>
           <p className="center" style={{ fontSize: 20, fontWeight: 600, minHeight: 58 }}>{message}</p>
+          {state === 'guide' && (
+            <div className="card">
+              {hints == null ? (
+                <p className="dim center" style={{ margin: 0 }}>Looking…</p>
+              ) : hints.length === 0 ? (
+                <p className="center" style={{ margin: 0, color: 'var(--accent)', fontSize: 22, fontWeight: 800 }}>✓ Setup is good</p>
+              ) : (
+                <ul className="list">
+                  {hints.map((h, i) => <li key={h.code} style={{ fontWeight: i === 0 ? 800 : 400, color: i === 0 ? 'var(--warn)' : 'var(--dim)' }}>{i === 0 ? '→ ' : ''}{h.text}</li>)}
+                </ul>
+              )}
+              {guideInfo && <p className="small dim center" style={{ margin: '8px 0 0' }}>{guideInfo}</p>}
+            </div>
+          )}
           <button className="btn danger" onClick={stop}>Stop</button>
         </>
       )}

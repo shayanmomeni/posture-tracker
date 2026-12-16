@@ -14,7 +14,7 @@ export function Setup() {
     })
   }, [])
   const steps: [string, string][] = [
-    ['Phone', 'Put the phone on a tripod (or lean it on something that does not move). Portrait. Lens at hip height, about 1 m. About 2.5–3 m away from you. The phone must stand straight: the app shows a level.'],
+    ['Phone', 'Put the phone on a tripod (or lean it on something that does not move). Portrait. Lens at hip height, about 2.5–3 m away from you. The phone must stand straight: the app shows a level. You do not need a tape measure: before the photos, the app checks your distance, the camera height and your position, and tells you by voice what to change.'],
     ['Tape marks', 'Put tape on the floor: one mark for your feet (toes line), one for each tripod leg. Then everything is in the same place every week. This is the most important step.'],
     ['Wall and light', 'Plain wall behind you. Light from the front or the side, not from behind. Same time of day, best in the morning before training.'],
     ['Clothes', 'Shorts, no shirt (or a tight shirt). Barefoot. Hair away from the ear.'],
@@ -34,8 +34,8 @@ export function Setup() {
           <h2>My numbers</h2>
           <p className="dim small">The app shows these before every check.</p>
           <Field label="My height (cm)"><NumInput value={h} onChange={setH} /></Field>
-          <Field label="Camera distance (m)"><NumInput value={dist} onChange={setDist} step="0.1" /></Field>
-          <Field label="Camera lens height (m)"><NumInput value={camH} onChange={setCamH} step="0.05" /></Field>
+          <Field label="Camera distance (m), if you know it"><NumInput value={dist} onChange={setDist} step="0.1" /></Field>
+          <Field label="Camera lens height (m), if you know it"><NumInput value={camH} onChange={setCamH} step="0.05" /></Field>
           <Field label="Other notes (room, lamp, tripod setting…)"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
         </div>
         <button className="btn primary big" onClick={async () => {

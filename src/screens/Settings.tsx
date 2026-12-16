@@ -160,6 +160,7 @@ export function SettingsScreen() {
           <Field label="Self-timer (seconds)"><NumInput value={s.timerSec} onChange={(v) => v && set({ timerSec: Math.min(30, Math.max(3, Math.round(v))) })} /></Field>
           <Field label="Photos per view (median is used)"><NumInput value={s.burst} onChange={(v) => v && set({ burst: Math.min(5, Math.max(1, Math.round(v))) })} /></Field>
           <Check checked={s.voice} onChange={(v) => set({ voice: v })}>Voice guidance</Check>
+          <Check checked={s.liveGuide} onChange={(v) => set({ liveGuide: v })}>Live setup check before the photos (distance, camera height, position)</Check>
         </div>
 
         <div className="card stack">

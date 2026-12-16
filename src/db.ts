@@ -110,6 +110,8 @@ export interface Settings {
   burst: number
   ghostOpacity: number
   voice: boolean
+  /** voice guide that checks distance, camera height and position before the photos */
+  liveGuide: boolean
   noiseDeg: number
   noiseCm: number
   /** personal noise per metric key (from the baseline week) */
@@ -213,6 +215,7 @@ export const DEFAULT_SETTINGS: Settings = {
   burst: 3,
   ghostOpacity: 0.3,
   voice: true,
+  liveGuide: true,
   noiseDeg: 3,
   noiseCm: 1,
   noiseOverride: {},

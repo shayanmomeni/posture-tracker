@@ -35,8 +35,14 @@ let failed = 0
   // ---- hands-free camera check (fake camera)
   await go('check'); await tap('Start with the camera')
   await page.waitForSelector('video'); await page.waitForTimeout(1500); await shot('10-camera')
+  // live setup guide: the sample person stands too close and faces the camera in a "side" view
+  await tap('Only check my setup'); await page.waitForSelector('.card ul.list li', { timeout: 120000 }); await shot('10b-setup-guide')
+  const hints = (await page.locator('.card ul.list').innerText()).replace(/\n/g, ' | ')
+  console.log('SETUP HINTS:', hints, '//', await page.locator('.card p.small').innerText().catch(() => ''))
+  ok(/cut off|Turn more to the side|Too close|Camera is too/.test(hints), 'live setup guide gives a hint')
+  await tap('Stop'); await page.waitForTimeout(400)
   await page.getByRole('button', { name: 'Start', exact: true }).click()
-  await page.waitForSelector('text=Drag a point', { timeout: 180000 }); await page.waitForTimeout(600); await shot('11-review')
+  await page.waitForSelector('text=Drag a point', { timeout: 240000 }); await page.waitForTimeout(600); await shot('11-review')
   ok(await page.locator('.seg button:has-text("Photo")').count() === 3, 'camera run took 3 photos of the first view')
   {
     const pts = await page.evaluate(() => [...document.querySelectorAll('.editor svg g')].map((g) => { const r = g.querySelector('circle').getBoundingClientRect(); return { label: g.querySelector('text')?.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2 } }))
