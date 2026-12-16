@@ -76,7 +76,7 @@ export function SessionDetail({ id }: { id: number }) {
 
   if (edit)
     return (
-      <div className="page full">
+      <div className="page">
         <TopBar title="Fix points" onBack={() => setEdit(false)} />
         <Review sessionId={id} stickersOn={s.stickers} settings={settings} finishLabel="Save" onDone={() => setEdit(false)}
           onRetake={() => alert('To retake, start a new weekly check.')} />
