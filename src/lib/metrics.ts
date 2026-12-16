@@ -53,14 +53,14 @@ const SIDE: View[] = ['right', 'left']
 const FB: View[] = ['front', 'back']
 
 export const METRICS: MetricDef[] = [
-  { key: 'forwardHead', label: 'Forward head (ear–shoulder)', unit: 'deg', better: 'lower', views: SIDE,
+  { key: 'forwardHead', label: 'Forward head (ear–shoulder)', unit: 'deg', better: 'zero', views: SIDE,
     help: 'Angle of the shoulder-to-ear line against vertical. 0° = ear right above the shoulder. Not the same as CVA.' },
   { key: 'cva', label: 'CVA (true craniovertebral angle)', unit: 'deg', better: 'higher', views: SIDE, needs: ['c7'],
     help: 'Angle between horizontal and the C7-to-ear line. Needs the C7 sticker. Higher is better (about 50° or more is typical).' },
   { key: 'shoulderFwd', label: 'Shoulder in front of hip', unit: 'cm', better: 'zero', views: SIDE,
     help: 'How far the shoulder point is in front (+) or behind (−) the hip.' },
   { key: 'pelvicTilt', label: 'Pelvic tilt (ASIS–PSIS)', unit: 'deg', better: 'lower', views: SIDE, needs: ['asis', 'psis'],
-    help: 'Angle of the PSIS-to-ASIS line against horizontal. Stickers only. + = front of pelvis tips down (anterior tilt).' },
+    help: 'Angle of the PSIS-to-ASIS line against horizontal. Stickers only. + = front of pelvis tips down (anterior tilt). About 7–15° is typical for men.' },
   { key: 'plumbEar', label: 'Ear from plumb line', unit: 'cm', better: 'zero', views: SIDE,
     help: 'Distance of the ear from the vertical line through the ankle. + = in front.' },
   { key: 'plumbShoulder', label: 'Shoulder from plumb line', unit: 'cm', better: 'zero', views: SIDE,
@@ -173,8 +173,10 @@ export function sideMetrics(lm: Pt[], view: 'right' | 'left', heightCm: number, 
     plumbKnee: fwdCm(knee, ankle),
     kneeHyper: kneeHyperextension(hip, knee, ankle, fwd),
   }
-  if (stickers.c7) out.cva = dipFromHorizontal(stickers.c7, ear, fwd) * -1
-  if (stickers.asis && stickers.psis) out.pelvicTilt = dipFromHorizontal(stickers.psis, stickers.asis, fwd)
+  // The ear is always in front of C7, and ASIS in front of PSIS.
+  // So these two angles do not depend on detecting which way I face.
+  if (stickers.c7) out.cva = -dipFromHorizontal(stickers.c7, ear, Math.sign(ear.x - stickers.c7.x) || fwd)
+  if (stickers.asis && stickers.psis) out.pelvicTilt = dipFromHorizontal(stickers.psis, stickers.asis, Math.sign(stickers.asis.x - stickers.psis.x) || fwd)
   return out
 }
 

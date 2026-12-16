@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { Check, Disclaimer, Field, NumInput, Seg, TopBar } from '../components/ui'
+import { Check, Disclaimer, Field, NumInput, SaveButton, Seg, TopBar } from '../components/ui'
 import { DEFAULT_TESTS, db, saveSettings, type FieldType, type Settings, type TestDef } from '../db'
 import { useSessions, useSettings } from '../hooks'
 import { exportBackup, importBackup, wipeAll } from '../lib/backup'
@@ -83,18 +83,6 @@ export function SettingsScreen() {
     alert(`Done. Personal noise limits set for ${Object.keys(out).length} metrics.`)
   }
 
-  const backup = async () => {
-    setBusy('Making backup…')
-    try {
-      const blob = await exportBackup()
-      await saveFile(blob, `posture-backup-${stamp()}.zip`)
-      set({ lastBackup: new Date().toISOString() })
-    } catch (e) {
-      alert('Backup failed: ' + (e as Error).message)
-    }
-    setBusy('')
-  }
-
   const restore = async (file: File) => {
     if (!confirm('Restore replaces ALL data on this phone with the backup. Continue?')) return
     setBusy('Restoring…')
@@ -137,7 +125,11 @@ export function SettingsScreen() {
         <div className="card stack">
           <h3>Backup</h3>
           <p className="small dim">{sessions.length} checks, {photoCount ?? 0} photos on this phone. {s.lastBackup ? `Last backup: ${s.lastBackup.slice(0, 10)}.` : 'No backup yet.'} Save the file to iCloud Drive or send it to yourself.</p>
-          <button className="btn primary" onClick={backup}>Back up everything (one .zip file)</button>
+          <SaveButton
+            className="btn primary" label="Back up everything (one .zip file)"
+            make={async () => ({ blob: await exportBackup(), name: `posture-backup-${stamp()}.zip` })}
+            onSaved={() => set({ lastBackup: new Date().toISOString() })}
+          />
           <label className="btn">
             Restore from a backup file
             <input type="file" accept=".zip,application/zip" hidden onChange={(e) => e.target.files?.[0] && void restore(e.target.files[0])} />
@@ -152,7 +144,9 @@ export function SettingsScreen() {
             <select value={s.reminderDay} onChange={(e) => set({ reminderDay: Number(e.target.value) })} aria-label="Day">{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select>
             <input type="time" value={s.reminderTime} onChange={(e) => set({ reminderTime: e.target.value || '09:00' })} aria-label="Time" />
           </div>
-          <button className="btn" onClick={() => saveFile(new Blob([buildIcs(s.reminderDay, s.reminderTime)], { type: 'text/calendar' }), 'posture-weekly-check.ics')}>Add to my calendar (.ics)</button>
+          <a className="btn" href={'data:text/calendar;charset=utf-8,' + encodeURIComponent(buildIcs(s.reminderDay, s.reminderTime))}>Add to my calendar</a>
+          <button className="btn ghost" onClick={() => saveFile(new Blob([buildIcs(s.reminderDay, s.reminderTime)], { type: 'text/calendar' }), 'posture-weekly-check.ics')}>Or save / share the .ics file</button>
+          <p className="small dim">If the first button does nothing, use the second one and open the file with Calendar.</p>
         </div>
 
         <div className="card stack">

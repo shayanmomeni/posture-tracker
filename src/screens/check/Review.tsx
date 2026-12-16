@@ -55,6 +55,7 @@ export function Review({ sessionId, stickersOn, settings, onRetake, onDone, fini
     pixels.current.clear()
     setShotIdx(0)
     setSel(showStickers ? 'asis' : null)
+    window.scrollTo(0, 0)
   }, [view, showStickers])
 
   if (!photos) return <p className="dim center">Loading…</p>
@@ -110,7 +111,10 @@ export function Review({ sessionId, stickersOn, settings, onRetake, onDone, fini
     }
   const lines: [string, string][] = bonesForView(view).map(([a, b]) => [`l:${a}`, `l:${b}`])
   if (showStickers) lines.push(['s:psis', 's:asis'], ['s:c7', `l:${view === 'right' ? LM.rEar : LM.lEar}`])
-  const anklePt = photo.points.length >= 33 && side ? (photo.stickers.ankle ?? photo.points[view === 'right' ? LM.rAnkle : LM.lAnkle]) : null
+  // plumb line: through the ankle (side views) or the middle of both ankles (front / back)
+  const anklePt = photo.points.length < 33 ? null
+    : side ? (photo.stickers.ankle ?? photo.points[view === 'right' ? LM.rAnkle : LM.lAnkle])
+    : { x: (photo.points[LM.lAnkle].x + photo.points[LM.rAnkle].x) / 2, y: 0 }
 
   const onMove = (id: string, x: number, y: number) => {
     const [kind, key] = id.split(':')

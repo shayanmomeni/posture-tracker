@@ -25,12 +25,13 @@ interface Props {
 
 const GRAB_PX = 44
 const ZOOM = 4
+const MOVE_PX = 6
 
 export function PointEditor({ url, width, height, points, lines = [], plumbX, onMove, onTap, maxVh = 62, showLabels = true }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const img = useRef<HTMLImageElement>(null)
   const loupe = useRef<HTMLCanvasElement>(null)
-  const drag = useRef<{ id: string; px: number; py: number; x0: number; y0: number; moved: boolean } | null>(null)
+  const drag = useRef<{ id?: string; px: number; py: number; x0: number; y0: number; tapX: number; tapY: number; moved: boolean } | null>(null)
   const [active, setActive] = useState<{ id?: string; x: number; y: number } | null>(null)
 
   const vbH = (1000 * height) / width
@@ -77,25 +78,31 @@ export function PointEditor({ url, width, height, points, lines = [], plumbX, on
           best = p
         }
       }
-    if (best) {
-      box.current!.setPointerCapture(e.pointerId)
-      drag.current = { id: best.id, px: e.clientX, py: e.clientY, x0: best.x, y0: best.y, moved: false }
-      setActive({ id: best.id, x: best.x, y: best.y })
-    } else if (onTap) {
-      onTap(Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y)))
-    }
+    box.current!.setPointerCapture(e.pointerId)
+    drag.current = { id: best?.id, px: e.clientX, py: e.clientY, x0: best?.x ?? x, y0: best?.y ?? y, tapX: x, tapY: y, moved: false }
+    // In "tap to place" mode a short tap places a sticker, even next to another point.
+    // The point is only grabbed when the finger really moves.
+    if (best && !onTap) setActive({ id: best.id, x: best.x, y: best.y })
   }
   const move = (e: React.PointerEvent) => {
     const d = drag.current
     if (!d) return
+    if (!d.moved && Math.hypot(e.clientX - d.px, e.clientY - d.py) < MOVE_PX) return
+    d.moved = true
+    if (!d.id) return
     const r = box.current!.getBoundingClientRect()
     const x = Math.min(1, Math.max(0, d.x0 + (e.clientX - d.px) / r.width))
     const y = Math.min(1, Math.max(0, d.y0 + (e.clientY - d.py) / r.height))
-    d.moved = true
     setActive({ id: d.id, x, y })
     onMove?.(d.id, x, y)
   }
   const up = () => {
+    const d = drag.current
+    drag.current = null
+    setActive(null)
+    if (d && !d.moved && onTap) onTap(Math.min(1, Math.max(0, d.tapX)), Math.min(1, Math.max(0, d.tapY)))
+  }
+  const cancel = () => {
     drag.current = null
     setActive(null)
   }
@@ -104,7 +111,7 @@ export function PointEditor({ url, width, height, points, lines = [], plumbX, on
     <div
       ref={box} className="editor"
       style={{ aspectRatio: `${width} / ${height}`, width: `min(100%, calc(${maxVh}vh * ${width / height}))` }}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
     >
       <img ref={img} src={url} alt="" draggable={false} />
       <svg viewBox={`0 0 1000 ${vbH}`} preserveAspectRatio="none">

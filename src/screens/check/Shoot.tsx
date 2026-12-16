@@ -17,20 +17,21 @@ interface Props {
   settings: Settings
   stickers: boolean
   startWithFiles?: boolean
+  levelOn?: boolean
   onDone: () => void
   onCancel: () => void
 }
 
 interface Raw { view: View; shot: number; canvas: HTMLCanvasElement; tilt: Tilt | null }
 
-export function Shoot({ sessionId, views, settings, stickers, startWithFiles, onDone, onCancel }: Props) {
+export function Shoot({ sessionId, views, settings, stickers, startWithFiles, levelOn, onDone, onCancel }: Props) {
   const cam = useRef<CameraHandle>(null)
   const runId = useRef(0)
   const [useFiles, setUseFiles] = useState(!!startWithFiles)
   const [camError, setCamError] = useState('')
   const [facing, setFacing] = useState(settings.camera)
   const [ghost, setGhost] = useState(settings.ghostOpacity)
-  const [motionOn, setMotionOn] = useState(false)
+  const [motionOn, setMotionOn] = useState(!!levelOn)
   const [viewIdx, setViewIdx] = useState(0)
   const [state, setState] = useState<'idle' | 'running' | 'processing'>('idle')
   const [count, setCount] = useState<number | null>(null)
@@ -222,7 +223,7 @@ export function Shoot({ sessionId, views, settings, stickers, startWithFiles, on
             </label>
           )}
           <div className="note info small">
-            Turn the phone volume up. After you tap Start, the app talks you through {views.length} view(s). Each one: voice cue, {settings.timerSec} s countdown, {settings.burst} photos. You do not need to touch the phone again.
+            Turn the volume up and switch silent mode off (the switch on the side of the iPhone). After you tap Start, the app talks you through {views.length} view(s). Each one: voice cue, {settings.timerSec} s countdown, {settings.burst} photos. You do not need to touch the phone again.
           </div>
           <button className="btn primary big" onClick={run}>Start</button>
           <button className="btn ghost" onClick={() => setUseFiles(true)}>Camera problem? Use iPhone camera or Photos</button>

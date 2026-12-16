@@ -1,7 +1,7 @@
 // Weekly report: simple words, photos, export for my physio and for Claude.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { Disclaimer, TopBar } from '../components/ui'
+import { Disclaimer, SaveButton, TopBar } from '../components/ui'
 import { baselineOf, db, today, type Photo } from '../db'
 import { fmtDate, useBlobUrl, useSessions, useSettings } from '../hooks'
 import { blobToCanvas, canvasToBlob, saveFile } from '../lib/image'
@@ -52,7 +52,7 @@ export function Report() {
   const adh = adherence28(done)
   const st = streak(done, today())
   const extra: string[] = []
-  if (exercises.length) extra.push(`Home exercises: done on ${adh.doneDays} of the last 28 days (${adh.percent}%). Current streak: ${st} days.`)
+  if (exercises.length) extra.push(`Home exercises: done on ${adh.doneDays} of the last 28 days (${adh.percent}%). Current streak: ${st} day${st === 1 ? '' : 's'}.`)
   if (latest?.notes) extra.push(`Note from the latest check: ${latest.notes}`)
   const subtitle = base && latest ? `Baseline ${fmtDate(base.date)} → latest ${fmtDate(latest.date)} · ${sessions.length} checks · height ${settings.heightCm} cm` : 'No checks yet'
 
@@ -77,7 +77,7 @@ export function Report() {
       photos.push({ label, image: c, w: c.width, h: c.height })
     }
     const canvas = renderReport({ title: 'Posture report', subtitle, photos, posture, tests, extra, footer: FOOT })
-    await saveFile(await canvasToBlob(canvas, 0.9), `posture-report-${today()}.jpg`)
+    return { blob: await canvasToBlob(canvas, 0.9), name: `posture-report-${today()}.jpg` }
   }
 
   return (
@@ -103,7 +103,7 @@ export function Report() {
         {extra.length > 0 && <div className="card small">{extra.map((e) => <p key={e}>{e}</p>)}</div>}
         <div className="stack noprint">
           <button className="btn primary" onClick={copy}>{copied ? 'Copied ✓ Now paste it into Claude' : 'Copy for Claude (text + JSON)'}</button>
-          <button className="btn" onClick={image}>Save report as image (for my physio)</button>
+          <SaveButton label="Save report as image (for my physio)" make={image} />
           <button className="btn" onClick={() => window.print()}>Print / save as PDF</button>
           <button className="btn" onClick={() => saveFile(new Blob([claude()], { type: 'text/plain' }), `posture-metrics-${today()}.txt`)}>Save metrics as a file</button>
           {text && <textarea readOnly value={text} style={{ minHeight: 180, fontSize: 12, fontFamily: 'monospace' }} onFocus={(e) => e.currentTarget.select()} aria-label="Export text" />}

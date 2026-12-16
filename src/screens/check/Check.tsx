@@ -26,6 +26,7 @@ export function CheckScreen() {
   const [mode, setMode] = useState<Mode>('quick')
   const [stickers, setStickers] = useState(false)
   const [date, setDate] = useState('')
+  const [levelOn, setLevelOn] = useState(false)
 
   useEffect(() => {
     void (async () => {
@@ -45,11 +46,13 @@ export function CheckScreen() {
 
   const begin = async (withFiles: boolean) => {
     unlockAudio()
-    if (!withFiles) void askMotionPermission()
+    // must start inside the tap, or iOS refuses the permission
+    const motion = withFiles ? Promise.resolve(false) : askMotionPermission()
     await saveSettings({ mode, stickers })
+    setLevelOn(await motion)
     if (pending) await deleteSession(pending.id!)
     const id = await db.sessions.add({
-      date: date ? new Date(date + 'T09:00:00').toISOString() : new Date().toISOString(),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(new Date(date + 'T09:00:00').getTime()) ? new Date(date + 'T09:00:00').toISOString() : new Date().toISOString(),
       mode, stickers, notes: '', metrics: {}, complete: false,
     })
     setSessionId(id)
@@ -71,7 +74,7 @@ export function CheckScreen() {
   if (phase === 'shoot' && sessionId)
     return (
       <div className="page full">
-        <Shoot sessionId={sessionId} views={views} settings={settings} stickers={stickers} startWithFiles={files} onDone={() => setPhase('review')} onCancel={cancel} />
+        <Shoot sessionId={sessionId} views={views} settings={settings} stickers={stickers} startWithFiles={files} levelOn={levelOn} onDone={() => setPhase('review')} onCancel={cancel} />
       </div>
     )
 

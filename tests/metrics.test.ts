@@ -96,6 +96,22 @@ describe('side view', () => {
     expect(b).toBeLessThan(a)
   })
 
+  it('pelvic tilt and CVA do not depend on the detected facing direction', () => {
+    const lm = sideFigure({ fwd: 1 })
+    // wrong foot direction on purpose: toe behind the heel
+    lm[LM.rToe] = { x: lm[LM.rHeel].x - 50, y: lm[LM.rHeel].y }
+    const hip = lm[LM.rHip]
+    const dy = Math.tan((13 * Math.PI) / 180) * 80
+    const ear = lm[LM.rEar]
+    const stickers = {
+      psis: { x: hip.x - 40, y: hip.y - 60 }, asis: { x: hip.x + 40, y: hip.y - 60 + dy },
+      c7: { x: ear.x - 50, y: ear.y + Math.tan((50 * Math.PI) / 180) * 50 },
+    }
+    const m = sideMetrics(lm, 'right', H, stickers)
+    expect(m.pelvicTilt).toBeCloseTo(13, 5)
+    expect(m.cva).toBeCloseTo(50, 5)
+  })
+
   it('stickers replace the matching landmark', () => {
     const lm = sideFigure()
     const sh = lm[LM.rShoulder]

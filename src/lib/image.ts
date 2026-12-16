@@ -44,16 +44,23 @@ export async function blobToCanvas(blob: Blob): Promise<HTMLCanvasElement> {
 
 export const toPx = (pts: Pt[], w: number, h: number): Pt[] => pts.map((p) => ({ ...p, x: p.x * w, y: p.y * h }))
 
-/** Save or share a file. On the iPhone the share sheet is the most reliable way ("Save to Files"). */
-export async function saveFile(blob: Blob, name: string): Promise<void> {
+export type SaveResult = 'shared' | 'cancelled' | 'downloaded' | 'need-tap'
+
+/**
+ * Save or share a file. On the iPhone the share sheet is the most reliable way ("Save to Files").
+ * iOS only opens the share sheet right after a tap. If the file took long to make,
+ * the result is 'need-tap': show a button and call this again from that tap.
+ */
+export async function saveFile(blob: Blob, name: string, allowNeedTap = false): Promise<SaveResult> {
   const file = new File([blob], name, { type: blob.type })
   const isTouch = navigator.maxTouchPoints > 0
   if (isTouch && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] })
-      return
+      return 'shared'
     } catch (e) {
-      if ((e as Error).name === 'AbortError') return
+      if ((e as Error).name === 'AbortError') return 'cancelled'
+      if (allowNeedTap && (e as Error).name === 'NotAllowedError') return 'need-tap'
     }
   }
   const url = URL.createObjectURL(blob)
@@ -64,4 +71,5 @@ export async function saveFile(blob: Blob, name: string): Promise<void> {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 30_000)
+  return 'downloaded'
 }

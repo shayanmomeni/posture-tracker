@@ -246,10 +246,9 @@ class PostureDB extends Dexie {
 export const db = new PostureDB()
 
 export async function getSettings(): Promise<Settings> {
+  // read-only on purpose: this also runs inside live queries
   const s = await db.settings.get('main')
-  if (s) return { ...DEFAULT_SETTINGS, ...s }
-  await db.settings.put(DEFAULT_SETTINGS)
-  return DEFAULT_SETTINGS
+  return s ? { ...DEFAULT_SETTINGS, ...s } : DEFAULT_SETTINGS
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<void> {

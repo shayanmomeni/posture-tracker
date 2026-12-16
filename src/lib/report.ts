@@ -64,7 +64,7 @@ export function renderReport(r: ReportInput): HTMLCanvasElement {
 
   const section = (title: string, lines: { text: string; color: string }[]) => {
     if (!lines.length) return
-    y += 24
+    y += 58
     ctx.fillStyle = '#111'
     ctx.font = 'bold 28px -apple-system, Helvetica, Arial, sans-serif'
     ctx.fillText(title, M, y)
